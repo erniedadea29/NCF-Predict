@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { BudgetProposal } from '../types';
 import { DEPARTMENTS } from '../data/mockData';
 import { getSupabase, isSupabaseLiveConfigured } from '../lib/supabaseClient';
+import { useApp } from '../context/AppContext';
 import { Printer, X, Download, CheckCircle, ShieldCheck } from 'lucide-react';
 
 type Signatories = { governor: string; adviser: string; dean: string };
@@ -16,6 +17,7 @@ interface PrintableProposalModalProps {
 }
 
 export const PrintableProposalModal: React.FC<PrintableProposalModalProps> = ({ proposal, isOpen, onClose, redactSignatures }) => {
+  const { orgLogo } = useApp();
   // Real names for the Governor / Adviser / Dean signature blocks, from the
   // get_budget_request_signatories RPC (users can't read other profiles
   // directly under RLS). Falls back to whatever names the proposal carries.
@@ -90,7 +92,18 @@ export const PrintableProposalModal: React.FC<PrintableProposalModalProps> = ({ 
         <div className="p-8 sm:p-12 max-h-[80vh] overflow-y-auto font-serif text-slate-900 bg-white space-y-6">
           {/* Institutional Letterhead */}
           <div className="text-center border-b-2 border-emerald-800 pb-4 space-y-1">
-            <img src="/ncf-logo.png" alt="Naga College Foundation logo" className="w-14 h-14 rounded-full object-contain mx-auto mb-2" />
+            {/* NCF, department and (approved) organization logos, all the same size */}
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <img src="/ncf-logo.png" alt="Naga College Foundation logo" className="w-14 h-14 object-contain" />
+              {proposal?.department && (
+                <img src={`/dept-logos/${proposal.department}.png`} alt={`${proposal.department} logo`} className="w-14 h-14 object-contain"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+              )}
+              {orgLogo?.approvedUrl && orgLogo.department_code === proposal?.department && (
+                <img src={orgLogo.approvedUrl} alt="Organization logo" className="w-14 h-14 rounded-full object-cover"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+              )}
+            </div>
             <h1 className="text-xl font-bold uppercase tracking-widest text-emerald-950 font-sans">
               NAGA COLLEGE FOUNDATION
             </h1>

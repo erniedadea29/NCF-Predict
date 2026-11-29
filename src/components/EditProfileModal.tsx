@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useApp } from '../context/AppContext';
-import { X, UserCog, CheckCircle2, ShieldCheck, ShieldOff, KeyRound } from 'lucide-react';
+import { X, UserCog, CheckCircle2, ShieldCheck, ShieldOff, KeyRound, ImagePlus, Clock } from 'lucide-react';
 
 interface EditProfileModalProps {
   isOpen: boolean;
@@ -146,6 +146,78 @@ const TwoFactorAuthSection: React.FC = () => {
   );
 };
 
+// Governor only: upload the organization logo. It shows on the dashboard
+// header (next to the department seal) once the CSC Adviser approves it.
+const OrgLogoSection: React.FC = () => {
+  const { orgLogo, uploadOrgLogo } = useApp();
+  const [file, setFile] = useState<File | null>(null);
+  const [preview, setPreview] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+
+  useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
+
+  const pick = (f: File | null) => {
+    setMessage(null);
+    if (preview) URL.revokeObjectURL(preview);
+    setFile(f);
+    setPreview(f ? URL.createObjectURL(f) : '');
+  };
+
+  const send = async () => {
+    if (!file) return;
+    setBusy(true);
+    const res = await uploadOrgLogo(file);
+    setBusy(false);
+    setMessage({ ok: res.success, text: res.message });
+    if (res.success) pick(null);
+  };
+
+  const pending = orgLogo?.status === 'Pending';
+  const shown = preview || (pending ? orgLogo?.pendingUrl : orgLogo?.approvedUrl) || '';
+
+  return (
+    <div className="border-t border-slate-100 pt-4 space-y-3">
+      <div className="flex items-center gap-2">
+        <ImagePlus className="w-4 h-4 text-[#0B3D2E]" />
+        <h4 className="text-xs font-extrabold text-slate-900 uppercase tracking-wider">Organization Logo</h4>
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="w-16 h-16 rounded-full border border-slate-200 bg-slate-50 flex items-center justify-center overflow-hidden shrink-0">
+          {shown ? <img src={shown} alt="Organization logo" className="w-full h-full object-cover" /> : <ImagePlus className="w-6 h-6 text-slate-300" />}
+        </div>
+        <div className="text-[11px] space-y-1 min-w-0">
+          {pending && !preview && (
+            <p className="flex items-center gap-1 font-bold text-amber-800"><Clock className="w-3.5 h-3.5" /> Waiting for your Adviser's approval</p>
+          )}
+          {orgLogo?.status === 'Approved' && !preview && (
+            <p className="flex items-center gap-1 font-bold text-emerald-700"><CheckCircle2 className="w-3.5 h-3.5" /> Approved, shown on the dashboard</p>
+          )}
+          {orgLogo?.status === 'Rejected' && !preview && (
+            <p className="font-bold text-red-700">Rejected{orgLogo.remarks ? `: ${orgLogo.remarks}` : ''}. Upload a new one.</p>
+          )}
+          {!orgLogo && !preview && <p className="text-slate-500">No logo yet.</p>}
+          <p className="text-slate-400">PNG, JPG or WEBP, up to 2 MB. Square images look best.</p>
+        </div>
+      </div>
+      {message && (
+        <p className={`text-xs rounded-xl px-3 py-2 border ${message.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-rose-50 border-rose-200 text-rose-800'}`}>{message.text}</p>
+      )}
+      <div className="flex gap-2">
+        <label className="flex-1 text-center py-2 rounded-xl text-xs font-bold bg-white border border-[#0B3D2E]/20 hover:bg-[#EEF4F0] text-[#0B3D2E] transition cursor-pointer">
+          {file ? 'Choose another' : 'Choose image'}
+          <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden"
+            onChange={(e) => { pick(e.target.files?.[0] || null); e.target.value = ''; }} />
+        </label>
+        <button type="button" onClick={send} disabled={!file || busy}
+          className="flex-1 py-2 rounded-xl text-xs font-bold bg-[#0B3D2E] hover:bg-[#072A20] text-white transition cursor-pointer disabled:opacity-50">
+          {busy ? 'Sending...' : 'Send for Approval'}
+        </button>
+      </div>
+    </div>
+  );
+};
+
 export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onClose }) => {
   const { currentUser, updateOwnProfile } = useApp();
 
@@ -272,6 +344,8 @@ export const EditProfileModal: React.FC<EditProfileModalProps> = ({ isOpen, onCl
               </div>
             </>
           )}
+
+          {currentUser.role === 'officer_governor' && <OrgLogoSection />}
 
           <button
             type="submit"

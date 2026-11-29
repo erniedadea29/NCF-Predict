@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useMemo } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { 
   User, 
   UserRole, 
@@ -95,6 +95,16 @@ const deriveCourse = (department?: DepartmentCode): string => {
   }
 };
 
+/** Organization logo of a department, with public image URLs. */
+export interface OrgLogoInfo {
+  department_code: string;
+  status: 'None' | 'Pending' | 'Approved' | 'Rejected';
+  approvedUrl: string | null;
+  pendingUrl: string | null;
+  remarks: string | null;
+  submitted_at: string | null;
+}
+
 interface AppContextType {
   // Authentication & User Accounts (real Supabase Auth — see lib/supabaseClient.ts)
   currentUser: User;
@@ -186,6 +196,10 @@ interface AppContextType {
   auditorReviewLiquidation: (liquidationId: string, decision: 'VERIFIED' | 'NEEDS_CORRECTION', remarks?: string) => Promise<boolean>;
   adviserReviewLiquidation: (liquidationId: string, decision: 'APPROVED' | 'REVISION' | 'REJECTED', remarks?: string) => Promise<void>;
   deanReviewLiquidation: (liquidationId: string, decision: 'APPROVED' | 'REVISION' | 'REJECTED', remarks?: string) => Promise<void>;
+  /** The user's department organization logo (Governor uploads, Adviser approves). */
+  orgLogo: OrgLogoInfo | null;
+  uploadOrgLogo: (file: File) => Promise<{ success: boolean; message: string }>;
+  reviewOrgLogo: (decision: 'Approved' | 'Rejected', remarks?: string) => Promise<{ success: boolean; message: string }>;
   updateOwnProfile: (updates: {
     name?: string;
     contact_number?: string;
@@ -4096,6 +4110,46 @@ ${error?.message || 'The database did not save the report.'}`);
 
   const scopedDepartmentInfo: DepartmentInfo = forecastedDepartments[userDepartment] || forecastedDepartments.CAF;
 
+  // ---- Organization logo (Governor uploads -> CSC Adviser approves) ----
+  const [orgLogo, setOrgLogo] = useState<OrgLogoInfo | null>(null);
+  const orgLogoDept = currentUser.department || null;
+  const refreshOrgLogo = useCallback(async () => {
+    if (!isAuthenticated || !orgLogoDept) { setOrgLogo(null); return; }
+    const client = getSupabase();
+    const { data, error } = await client.from('organization_logos').select('*').eq('department_code', orgLogoDept).maybeSingle();
+    if (error || !data) { setOrgLogo(null); return; }
+    const url = (path: string | null) => path ? client.storage.from('org-logos').getPublicUrl(path).data.publicUrl : null;
+    setOrgLogo({
+      department_code: data.department_code, status: data.status,
+      approvedUrl: url(data.approved_path), pendingUrl: url(data.pending_path),
+      remarks: data.remarks ?? null, submitted_at: data.submitted_at ?? null
+    });
+  }, [isAuthenticated, orgLogoDept]);
+  useEffect(() => { refreshOrgLogo(); }, [refreshOrgLogo]);
+
+  const uploadOrgLogo = async (file: File): Promise<{ success: boolean; message: string }> => {
+    if (currentUser.role !== 'officer_governor' || !orgLogoDept) return { success: false, message: 'Only the department Governor can upload the organization logo.' };
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) return { success: false, message: 'Use a PNG, JPG or WEBP image.' };
+    if (file.size > 2 * 1024 * 1024) return { success: false, message: 'The image must be 2 MB or smaller.' };
+    const client = getSupabase();
+    const ext = file.type === 'image/png' ? 'png' : file.type === 'image/webp' ? 'webp' : 'jpg';
+    const path = `${orgLogoDept}/${Date.now()}.${ext}`;
+    const up = await client.storage.from('org-logos').upload(path, file, { contentType: file.type, upsert: false });
+    if (up.error) return { success: false, message: `The logo was NOT uploaded. ${up.error.message}` };
+    const { error } = await client.rpc('submit_org_logo', { p_path: path });
+    if (error) return { success: false, message: `The logo was NOT sent for approval. ${error.message}` };
+    await refreshOrgLogo();
+    return { success: true, message: 'Logo sent to your Adviser for approval.' };
+  };
+
+  const reviewOrgLogo = async (decision: 'Approved' | 'Rejected', remarks?: string): Promise<{ success: boolean; message: string }> => {
+    if (!orgLogoDept) return { success: false, message: 'No department.' };
+    const { error } = await getSupabase().rpc('review_org_logo', { p_department: orgLogoDept, p_decision: decision, p_remarks: remarks || null });
+    if (error) return { success: false, message: error.message };
+    await refreshOrgLogo();
+    return { success: true, message: decision === 'Approved' ? 'Logo approved.' : 'Logo rejected.' };
+  };
+
   // Scoped lists: Only contains the user's department if restricted
   const scopedDepartmentList: DepartmentInfo[] = isDepartmentRestricted
     ? [scopedDepartmentInfo]
@@ -4186,6 +4240,9 @@ ${error?.message || 'The database did not save the report.'}`);
         auditorReviewLiquidation,
         adviserReviewLiquidation,
         deanReviewLiquidation,
+        orgLogo,
+        uploadOrgLogo,
+        reviewOrgLogo,
         updateOwnProfile,
         userAccounts,
         addUserAccount,

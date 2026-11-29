@@ -32,8 +32,10 @@ export const Header: React.FC = () => {
     isEmployeeAwaitingAssignment,
     notifications,
     markNotificationRead,
-    reviewDeviceSignIns
+    reviewDeviceSignIns,
+    orgLogo
   } = useApp();
+  const deptLogo = currentUser.department ? `/dept-logos/${currentUser.department}.png` : null;
 
   const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -144,7 +146,20 @@ export const Header: React.FC = () => {
         <div className="flex items-center gap-2 sm:gap-3">
           {/* Brand Logo */}
           <div className="flex items-center gap-2">
-            <img src="/ncf-logo.png" alt="Naga College Foundation logo" className="w-9 h-9 object-contain shrink-0" />
+            <div className="flex items-center gap-1 shrink-0">
+              <img src="/ncf-logo.png" alt="Naga College Foundation logo" className="w-9 h-9 object-contain shrink-0" />
+              {/* Department seal, then the organization logo once the Adviser approved it */}
+              {deptLogo && (
+                <img src={deptLogo} alt={`${currentUser.department} logo`} title={currentUser.department}
+                  className="w-9 h-9 object-contain shrink-0"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+              )}
+              {orgLogo?.approvedUrl && (
+                <img src={orgLogo.approvedUrl} alt="Organization logo" title="Organization logo"
+                  className="w-9 h-9 rounded-full object-cover shrink-0"
+                  onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }} />
+              )}
+            </div>
             <div>
               <div className="font-extrabold text-white text-sm leading-tight flex items-center gap-1.5">
                 NCF PREDICT

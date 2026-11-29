@@ -100,6 +100,19 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onGoToRegister }) => {
     // straight to ResetPasswordPage on the next render, no navigation needed here.
   };
 
+  // NCF seal (larger) centered over the row of college / department seals.
+  const sealBlock = (dark: boolean) => (
+    <div className="flex flex-col items-center gap-3">
+      <img src="/ncf-logo.png" alt="Naga College Foundation" className={`${dark ? 'w-24 h-24' : 'w-16 h-16'} object-contain drop-shadow-md`} />
+      <div className="flex flex-nowrap items-center justify-center gap-1">
+        {['CAF', 'CAS', 'CHS', 'CCJE', 'CBM', 'CCS', 'COE', 'CTED'].map(code => (
+          <img key={code} src={`/dept-logos/${code}.png`} alt={code} title={code}
+            className={`${dark ? 'w-8 h-8' : 'w-7 h-7'} shrink-0 object-contain drop-shadow`} />
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <div className="min-h-screen w-full bg-slate-100 flex items-center justify-center p-3 sm:p-6">
       <div className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-5">
@@ -108,9 +121,9 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onGoToRegister }) => {
           <div className="absolute -right-10 -top-10 w-52 h-52 rounded-full bg-white/10"></div>
           <div className="absolute -left-16 bottom-0 w-64 h-64 rounded-full bg-white/5"></div>
           <div className="relative z-10">
-            <img src="/ncf-logo.png" alt="Naga College Foundation logo" className="w-16 h-16 object-contain mb-6" />
-            <h1 className="text-2xl font-black tracking-tight leading-tight">NCF PREDICT</h1>
-            <p className="text-emerald-100/90 text-sm mt-1">Budget & Student Activity Fund (SAF) System</p>
+            {sealBlock(true)}
+            <h1 className="text-2xl font-black tracking-tight leading-tight text-center mt-6">NCF PREDICT</h1>
+            <p className="text-emerald-100/90 text-sm mt-1 text-center whitespace-nowrap">Budget & Student Activity Fund System</p>
           </div>
           <div className="relative z-10 space-y-3 text-xs text-emerald-50/90">
             <div className="flex items-center gap-2">
@@ -130,6 +143,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onGoToRegister }) => {
 
         {/* Login Panel */}
         <div className="lg:col-span-3 p-6 sm:p-10 max-h-[92vh] overflow-y-auto">
+          {/* Phones: the green panel is hidden, so show the seals here. */}
+          <div className="lg:hidden mb-6">{sealBlock(false)}</div>
           <div className="mb-6">
             <div className="w-11 h-11 rounded-2xl bg-[#0B3D2E]/10 flex items-center justify-center mb-4">
               <LogIn className="w-5 h-5 text-[#0B3D2E]" />

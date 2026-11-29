@@ -1,6 +1,7 @@
 import React from 'react';
 import { useApp } from '../context/AppContext';
 import { isAuditor } from '../utils/budgetRequest';
+import { OrgLogoReviewCard } from './OrgLogoReviewCard';
 import { 
   TrendingUp, 
   Wallet, 
@@ -88,6 +89,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
 
   return (
     <div className="space-y-6">
+      <OrgLogoReviewCard />
       {/* Greeting & Department Context Banner */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-xs">
         <div>
